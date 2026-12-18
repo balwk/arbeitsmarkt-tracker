@@ -147,4 +147,48 @@ def fetch_segment_ids(params):
         page += 1
         data = fetch({**base, "page": page, "size": PAGE_SIZE})
         time.sleep(PAUSE)
-    return j
+    return jobs
+
+
+def track_segment(seg, today):
+    print(f"Segment {seg['name']} ...")
+    try:
+        todays = fetch_segment_ids(seg["params"])
+    except Exception as exc:  # Abbruch mittendrin -> Zustand NICHT ändern
+        print(f"  Abgebrochen: {exc}", file=sys.stderr)
+        return
+    if todays is None:
+        return
+    path = DATA / "segments" / f"{seg['name']}.json"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    state = {"active": {}, "removed": {}}
+    if path.exists():
+        state = json.loads(path.read_text(encoding="utf-8"))
+    active, removed = state["active"], state["removed"]
+
+    new_ids = [r for r in todays if r not in active and r not in removed]
+    gone_ids = [r for r in active if r not in todays]
+
+    for ref in new_ids:
+        active[ref] = {**todays[ref], "first_seen": today, "last_seen": today}
+    for ref in todays:
+        if ref in active:
+            active[ref]["last_seen"] = today
+    for ref in gone_ids:
+        entry = active.pop(ref)
+        entry["removed_on"] = today
+        removed[ref] = entry
+
+    path.write_text(json.dumps(state, ensure_ascii=False), encoding="utf-8")
+    print(f"  aktiv: {len(active)}, neu: {len(new_ids)}, verschwunden: {len(gone_ids)}")
+
+
+def main():
+    today = datetime.now(ZoneInfo("Europe/Berlin")).date().isoformat()
+    collect_counts(today)
+    for seg in SEGMENTS:
+        track_segment(seg, today)
+
+
+if __name__ == "__main__":
+    main()
