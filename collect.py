@@ -136,11 +136,16 @@ def fetch_segment_ids(params):
             ref = item.get("referenznummer") or item.get("refnr")
             if not ref:
                 continue
+            ort = item.get("arbeitsort") or {}
             jobs[ref] = {
                 "title": item.get("titel") or item.get("beruf"),
                 "employer": item.get("arbeitgeber"),
-                "ort": (item.get("arbeitsort") or {}).get("ort"),
+                "ort": ort.get("ort"),
+                "region": ort.get("region"),
+                "plz": ort.get("plz"),
                 "published": item.get("aktuelleVeroeffentlichungsdatum"),
+                "eintritt": item.get("eintrittsdatum"),
+                "url": item.get("externeUrl"),
             }
         if len(jobs) >= total or not data.get("stellenangebote"):
             break
